@@ -1,0 +1,63 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environments
+.venv
+.venv/
+venv
+venv/
+ENV/
+env/
+
+# IDE / System
+.DS_Store
+*/.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs & Temporary files
+*.log
+system_logs/*.log
+scratch/
+
+# SQLite WAL and temporary files
+*.db-shm
+*.db-wal
+*.db.bak
+
+# Secrets & Environment variables
+.env
+.env.*
+!.env.example
+
+# Runtime saved images (keep directory structure)
+saved_images/frames/*
+saved_images/plates/*
+!saved_images/frames/.gitkeep
+!saved_images/plates/.gitkeep
+*.db

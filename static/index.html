@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ANPR Sentry | Overaged Vehicle Enforcement System</title>
+  <meta name="description" content="Automated Number Plate Recognition and End-of-Life Vehicle Compliance Enforcement System running YOLOv8 and EasyOCR.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-icon">⚡</div>
+      <div class="brand-text">
+        <h1>ANPR SENTRY</h1>
+        <div class="brand-tag">OVERAGED VEHICLE ENFORCEMENT &bull; NGT COMPLIANCE</div>
+      </div>
+    </div>
+
+    <nav>
+      <ul class="nav-links">
+        <li class="nav-item active" onclick="switchTab('live-tab', this)" id="nav-live">📹 Live Monitor</li>
+        <li class="nav-item" onclick="switchTab('studio-tab', this)" id="nav-studio">🖼️ Image Scan Studio</li>
+        <li class="nav-item" onclick="switchTab('logs-tab', this)" id="nav-logs">📋 Violation Logs</li>
+        <li class="nav-item" onclick="switchTab('registry-tab', this)" id="nav-registry">🚗 RTO Registry</li>
+      </ul>
+    </nav>
+
+    <div class="nav-meta">
+      <div class="pulse-badge">
+        <div class="pulse-dot"></div>
+        <span id="system-status-indicator">SYSTEM ACTIVE</span>
+      </div>
+      <div id="clock-display" style="font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-muted);">--:--:--</div>
+    </div>
+  </header>
+
+  <main class="app-container">
+
+    <!-- KPI Metric Cards Banner -->
+    <section class="kpi-grid">
+      <div class="glass kpi-card kpi-info">
+        <div class="kpi-title">
+          <span>Total Scans</span>
+          <span>🔍</span>
+        </div>
+        <div class="kpi-value" id="kpi-total-scans">0</div>
+        <div class="kpi-sub">Total plates processed</div>
+      </div>
+
+      <div class="glass kpi-card kpi-danger">
+        <div class="kpi-title">
+          <span>Overaged Violations</span>
+          <span>⚠️</span>
+        </div>
+        <div class="kpi-value" id="kpi-outdated-count">0</div>
+        <div class="kpi-sub">>10y Diesel / >15y Petrol</div>
+      </div>
+
+      <div class="glass kpi-card kpi-success">
+        <div class="kpi-title">
+          <span>Compliant Passed</span>
+          <span>✅</span>
+        </div>
+        <div class="kpi-value" id="kpi-allowed-count">0</div>
+        <div class="kpi-sub">Within legal lifespan</div>
+      </div>
+
+      <div class="glass kpi-card kpi-amber">
+        <div class="kpi-title">
+          <span>Unregistered Flags</span>
+          <span>❓</span>
+        </div>
+        <div class="kpi-value" id="kpi-unregistered-count">0</div>
+        <div class="kpi-sub">Plate not in RTO registry</div>
+      </div>
+    </section>
+
+    <!-- TAB 1: Live Monitor -->
+    <section id="live-tab" class="tab-content active">
+      <div class="view-grid">
+        <!-- Live Video Feeder Card -->
+        <div class="glass camera-card">
+          <div class="card-header">
+            <div class="card-title">
+              <span>📹 Live ANPR Optical Feed</span>
+            </div>
+            <span class="badge" style="font-size:0.75rem; color:var(--text-muted); font-family:var(--font-mono)">YOLOv8 + EasyOCR Pipeline</span>
+          </div>
+
+          <div class="camera-viewport" id="viewport-container">
+            <div id="stream-placeholder" style="text-align: center; color: var(--text-dim); padding: 40px;">
+              <div style="font-size: 48px; margin-bottom: 12px;">📷</div>
+              <p style="font-weight: 600; color: var(--text-main);">Video Stream Inactive</p>
+              <p style="font-size: 0.82rem; margin-top: 6px;">Start local webcam or load a simulated test vehicle below.</p>
+            </div>
+            <img id="live-stream-img" src="" alt="Live Video Feed" style="display: none;">
+          </div>
+
+          <div class="camera-controls">
+            <button class="btn btn-primary" id="btn-start-stream" onclick="startCameraStream()">▶ Start Camera</button>
+            <button class="btn btn-secondary" id="btn-stop-stream" onclick="stopCameraStream()">⏹ Stop Stream</button>
+            <button class="btn btn-secondary" onclick="document.getElementById('instant-file-input').click()">📁 Test Image Frame</button>
+            <input type="file" id="instant-file-input" accept="image/*" style="display:none" onchange="handleInstantUpload(this)">
+            
+            <div style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
+              <label style="font-size: 0.78rem; color: var(--text-muted);">Audio Alarm:</label>
+              <input type="checkbox" id="audio-alarm-toggle" checked>
+            </div>
+          </div>
+
+          <!-- Alert Banner on Overaged Interception -->
+          <div class="alert-banner" id="live-alert-banner">
+            <div style="display: flex; gap: 14px; align-items: center;">
+              <span style="font-size: 28px;">🚨</span>
+              <div class="alert-text">
+                <h3 id="alert-title">OVERAGED VEHICLE DETECTED</h3>
+                <p id="alert-desc">DL3CA1234 - Maruti Suzuki Swift (Petrol, 18 yrs old)</p>
+              </div>
+            </div>
+            <button class="btn btn-danger" onclick="dismissAlert()">Acknowledge</button>
+          </div>
+        </div>
+
+        <!-- Real-time Live Interception Feed -->
+        <div class="glass feed-panel">
+          <div class="card-header">
+            <div class="card-title">
+              <span>⚡ Live Interceptions</span>
+            </div>
+            <button class="btn btn-secondary" style="padding: 4px 10px; font-size: 0.75rem;" onclick="refreshDashboard()">↻ Refresh</button>
+          </div>
+          <div class="feed-list" id="realtime-feed-list">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Image Scan Studio -->
+    <section id="studio-tab" class="tab-content">
+      <div class="studio-grid">
+        <!-- Upload Zone -->
+        <div class="glass" style="padding: 24px;">
+          <div class="card-title" style="margin-bottom: 16px;">
+            <span>📤 Upload Vehicle Inspection Snapshot</span>
+          </div>
+
+          <div class="dropzone" id="upload-dropzone" onclick="document.getElementById('studio-file-input').click()">
+            <div class="dropzone-icon">📷</div>
+            <h3 style="font-size: 1rem; font-weight: 600;">Drag & Drop vehicle image here</h3>
+            <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 4px;">Supports JPG, PNG, WEBP (front or rear vehicle views)</p>
+            <input type="file" id="studio-file-input" accept="image/*" style="display:none" onchange="handleStudioUpload(this)">
+          </div>
+
+          <div style="margin-top: 24px;">
+            <p style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">
+              Or test with simulated RTO test cases:
+            </p>
+            <div class="sample-buttons">
+              <button class="sample-btn" onclick="testSimulatedPlate('DL3CA1234')">🔴 DL3CA1234 (2008 Petrol - 18y)</button>
+              <button class="sample-btn" onclick="testSimulatedPlate('MH12DE1111')">🔴 MH12DE1111 (2014 Diesel - 12y)</button>
+              <button class="sample-btn" onclick="testSimulatedPlate('UP16AL9999')">🟢 UP16AL9999 (2021 EV)</button>
+              <button class="sample-btn" onclick="testSimulatedPlate('KA51MB4321')">🟢 KA51MB4321 (2022 Diesel - 4y)</button>
+              <button class="sample-btn" onclick="testSimulatedPlate('MH99XX0000')">🟠 MH99XX0000 (Unregistered)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inspection Result Card -->
+        <div class="glass" style="padding: 24px; display: flex; flex-direction: column;">
+          <div class="card-title" style="margin-bottom: 16px;">
+            <span>🔬 Inspection Results & OCR Verification</span>
+          </div>
+
+          <div id="studio-preview-container" style="background: #000; border-radius: var(--radius-sm); min-height: 260px; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 16px;">
+            <div id="studio-placeholder" style="color: var(--text-dim); text-align: center; font-size: 0.85rem;">
+              Upload an image or click a test case above to inspect detections.
+            </div>
+            <img id="studio-result-img" src="" alt="Annotated Detection" style="max-width: 100%; max-height: 380px; display: none;">
+          </div>
+
+          <div id="studio-details" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <div>
+                <span style="font-size: 0.75rem; color: var(--text-muted);">EXTRACTED PLATE</span>
+                <div id="studio-plate-display" class="plate-badge" style="font-size: 1.2rem; display: inline-block; margin-top: 4px;">--</div>
+              </div>
+              <div id="studio-status-pill" class="status-pill status-outdated">--</div>
+            </div>
+
+            <div style="background: rgba(255,255,255,0.02); border-radius: var(--radius-sm); padding: 12px; font-size: 0.85rem; border: 1px solid var(--border-subtle);">
+              <p><strong>Owner:</strong> <span id="studio-owner">--</span></p>
+              <p><strong>Vehicle Model:</strong> <span id="studio-model">--</span></p>
+              <p><strong>Registration Year:</strong> <span id="studio-year">--</span> (Age: <span id="studio-age">--</span> yrs)</p>
+              <p><strong>Fuel Type:</strong> <span id="studio-fuel">--</span></p>
+              <p style="margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border-subtle);">
+                <strong>Compliance Verdict:</strong> <span id="studio-verdict" style="color: var(--accent-cyan);">--</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Violation Logs -->
+    <section id="logs-tab" class="tab-content">
+      <div class="glass" style="padding: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+          <div class="card-title">
+            <span>📋 Audit Logs & Interception History</span>
+          </div>
+
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <select id="log-filter-status" class="form-select" onchange="fetchDetectionLogs()">
+              <option value="ALL">All Records</option>
+              <option value="OUTDATED">Outdated Violations Only</option>
+              <option value="ALLOWED">Compliant Allowed Only</option>
+            </select>
+            <button class="btn btn-secondary" onclick="fetchDetectionLogs()">↻ Refresh</button>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Plate Number</th>
+                <th>Owner Details</th>
+                <th>Vehicle & Fuel</th>
+                <th>Age</th>
+                <th>Status</th>
+                <th>Enforcement Reason</th>
+                <th>Evidence</th>
+              </tr>
+            </thead>
+            <tbody id="logs-table-body">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RTO Vehicle Registry -->
+    <section id="registry-tab" class="tab-content">
+      <div class="glass" style="padding: 24px; margin-bottom: 24px;">
+        <div class="card-title" style="margin-bottom: 16px;">
+          <span>➕ Add New Vehicle to RTO Registry</span>
+        </div>
+
+        <form id="add-vehicle-form" onsubmit="handleRegisterVehicle(event)">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="v-number">Vehicle Plate Number *</label>
+              <input type="text" id="v-number" class="form-input" placeholder="e.g. MH12DE1111" required>
+            </div>
+            <div class="form-group">
+              <label for="v-owner">Owner Name *</label>
+              <input type="text" id="v-owner" class="form-input" placeholder="e.g. Rajesh Kumar" required>
+            </div>
+            <div class="form-group">
+              <label for="v-model">Vehicle Make / Model *</label>
+              <input type="text" id="v-model" class="form-input" placeholder="e.g. Mahindra Scorpio" required>
+            </div>
+            <div class="form-group">
+              <label for="v-year">Registration Year *</label>
+              <input type="number" id="v-year" class="form-input" placeholder="e.g. 2014" min="1980" max="2026" required>
+            </div>
+            <div class="form-group">
+              <label for="v-fuel">Fuel Type *</label>
+              <select id="v-fuel" class="form-select" required>
+                <option value="Diesel">Diesel (>10y Banned)</option>
+                <option value="Petrol">Petrol (>15y Banned)</option>
+                <option value="CNG">CNG (>15y Banned)</option>
+                <option value="Electric">Electric (Compliant)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="v-email">Owner Email</label>
+              <input type="email" id="v-email" class="form-input" placeholder="owner@example.com">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">💾 Save Vehicle to Database</button>
+        </form>
+      </div>
+
+      <div class="glass" style="padding: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+          <div class="card-title">
+            <span>🚗 Official RTO Registry Records</span>
+          </div>
+          <input type="text" id="registry-search" class="form-input" placeholder="Search number, owner, model..." style="width: 280px;" oninput="fetchRegistryVehicles()">
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Registration No.</th>
+                <th>Owner Name</th>
+                <th>Vehicle Model</th>
+                <th>Reg. Year</th>
+                <th>Fuel</th>
+                <th>Calculated Age</th>
+                <th>Legal Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="registry-table-body">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
